@@ -1,0 +1,15 @@
+# API Keys / Secrets - ห้ามขึ้น GitHub เด็ดขาด
+config.py
+.env
+
+# ไฟล์เสียงชั่วคราว
+*.mp3
+*.wav
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+env/
