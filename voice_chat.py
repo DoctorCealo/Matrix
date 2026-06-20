@@ -14,12 +14,10 @@ import speech_recognition as sr
 from gtts import gTTS
 from playsound import playsound
 from google import genai
+from config import GEMINI_API_KEY
 
-# ⚠️ ใส่ API key ของคุณตรงนี้ (เอามาจาก aistudio.google.com)
-API_KEY = " YOUR_API_KEY_HERE "
-
-# ตั้งค่า Gemini
-client = genai.Client(api_key=API_KEY)
+# ตั้งค่า Gemini (API key ถูกเก็บแยกไว้ในไฟล์ config.py ที่ไม่ขึ้น GitHub)
+client = genai.Client(api_key=GEMINI_API_KEY)
 chat = client.chats.create(model="gemini-2.5-flash")
 
 # ตั้งค่าระบบฟังเสียง
