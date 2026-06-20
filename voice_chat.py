@@ -16,7 +16,7 @@ from playsound import playsound
 from google import genai
 
 # ⚠️ ใส่ API key ของคุณตรงนี้ (เอามาจาก aistudio.google.com)
-API_KEY = "AQ.Ab8RN6K8CWxEu7GEFzWO_kzm_oqA7Ul_I4k9io0ZZXZoChSOqg"
+API_KEY = " YOUR_API_KEY_HERE "
 
 # ตั้งค่า Gemini
 client = genai.Client(api_key=API_KEY)
