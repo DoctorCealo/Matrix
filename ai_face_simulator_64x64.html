@@ -1,0 +1,250 @@
+
+<style>
+  h2.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .wrap { padding: 1rem 0; display:flex; flex-direction:column; align-items:center; gap:1.5rem; }
+  .face-container { position:relative; }
+  canvas#face { image-rendering: pixelated; border-radius: 8px; border: 0.5px solid var(--border); }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .emo-btn {
+    padding: 6px 14px; border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface-2); color: var(--text-primary);
+    font-size: 13px; cursor: pointer; transition: background 0.15s;
+  }
+  .emo-btn:hover { background: var(--surface-1); }
+  .emo-btn.active { border-color: var(--border-accent); color: var(--text-accent); background: var(--bg-accent); }
+  .status { font-size: 13px; color: var(--text-secondary); letter-spacing: 0.02em; }
+  .row { display:flex; gap:1.5rem; align-items:center; flex-wrap:wrap; justify-content:center; }
+  .info { font-size:12px; color:var(--text-muted); }
+</style>
+
+<div class="wrap">
+  <h2 class="sr-only">AI face simulator — 64×64 pixel grid preview with emotion controls</h2>
+  <div class="face-container">
+    <canvas id="face" width="192" height="192"></canvas>
+  </div>
+  <div class="status" id="status">idle</div>
+  <div class="controls">
+    <button class="emo-btn active" onclick="setEmotion('idle',this)">idle</button>
+    <button class="emo-btn" onclick="setEmotion('happy',this)">happy</button>
+    <button class="emo-btn" onclick="setEmotion('thinking',this)">thinking</button>
+    <button class="emo-btn" onclick="setEmotion('talking',this)">talking</button>
+    <button class="emo-btn" onclick="setEmotion('listening',this)">listening</button>
+    <button class="emo-btn" onclick="setEmotion('sad',this)">sad</button>
+  </div>
+  <div class="info">จำลอง 64×64 pixels (แสดงขนาด 3× = 192px) — สไตล์ Cozmo/Vector</div>
+</div>
+
+<script>
+const canvas = document.getElementById('face');
+const ctx = canvas.getContext('2d');
+const W = 64, H = 64, SCALE = 3;
+canvas.width = W * SCALE;
+canvas.height = H * SCALE;
+
+let currentEmotion = 'idle';
+let animFrame = 0;
+let blinkTimer = 0;
+let blinking = false;
+let blinkPhase = 0;
+let talkPhase = 0;
+let thinkPhase = 0;
+let listenPhase = 0;
+
+const BG = '#0a0a0a';
+const EYE_COL = '#00cfff';
+const EYE_SHINE = '#ffffff';
+const MOUTH_COL = '#ffffff';
+const CHEEK_COL = 'rgba(255,100,100,0.35)';
+const THINK_COL = '#ffcc44';
+
+function fillRect(x,y,w,h,col){
+  ctx.fillStyle = col;
+  ctx.fillRect(x*SCALE, y*SCALE, w*SCALE, h*SCALE);
+}
+
+function drawCircle(cx,cy,r,col){
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.arc(cx*SCALE+SCALE/2, cy*SCALE+SCALE/2, r*SCALE, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawEye(cx, cy, squint, blink, happy){
+  if(blink){
+    fillRect(cx-3, cy+1, 7, 1, EYE_COL);
+    return;
+  }
+  let eyeH = happy ? 3 : (squint ? 2 : 4);
+  let eyeY = happy ? cy+1 : cy;
+  if(happy){
+    ctx.fillStyle = EYE_COL;
+    ctx.beginPath();
+    let px = (cx-3)*SCALE, pw = 7*SCALE;
+    let py = eyeY*SCALE;
+    ctx.arc(px + pw/2, py + eyeH*SCALE, eyeH*SCALE, Math.PI, 0);
+    ctx.fill();
+    fillRect(cx-3, eyeY, 7, 1, EYE_COL);
+  } else {
+    drawCircle(cx-1, eyeY, 3, EYE_COL);
+    ctx.fillStyle = BG;
+    if(squint){
+      ctx.beginPath();
+      let px = (cx-3)*SCALE, pw = 7*SCALE;
+      ctx.rect(px, eyeY*SCALE, pw, 2*SCALE);
+      ctx.fill();
+    }
+    fillRect(cx, eyeY, 1, 1, EYE_SHINE);
+  }
+}
+
+function drawMouth(emotion, phase){
+  let y = 45;
+  switch(emotion){
+    case 'happy':
+      ctx.fillStyle = MOUTH_COL;
+      ctx.beginPath();
+      ctx.arc(32*SCALE, y*SCALE, 8*SCALE, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = BG;
+      ctx.fillRect(24*SCALE, y*SCALE, 16*SCALE, 8*SCALE);
+      fillRect(24, y, 16, 1, MOUTH_COL);
+      break;
+    case 'sad':
+      ctx.fillStyle = MOUTH_COL;
+      ctx.beginPath();
+      ctx.arc(32*SCALE, (y+8)*SCALE, 8*SCALE, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = BG;
+      ctx.fillRect(24*SCALE, y*SCALE, 16*SCALE, 8*SCALE);
+      fillRect(24, y+8, 16, 1, MOUTH_COL);
+      break;
+    case 'talking':
+      let openness = Math.abs(Math.sin(phase * 0.3));
+      let mh = Math.max(1, Math.floor(openness * 5));
+      fillRect(26, y, 12, 1, MOUTH_COL);
+      if(mh > 1) fillRect(26, y+mh, 12, 1, MOUTH_COL);
+      fillRect(26, y+1, 1, mh-1, MOUTH_COL);
+      fillRect(37, y+1, 1, mh-1, MOUTH_COL);
+      if(mh > 2) fillRect(27, y+1, 10, mh-1, 'rgba(255,60,60,0.5)');
+      break;
+    case 'thinking':
+      fillRect(26, y+2, 8, 1, MOUTH_COL);
+      fillRect(34, y, 2, 1, MOUTH_COL);
+      fillRect(35, y+1, 2, 1, MOUTH_COL);
+      break;
+    case 'listening':
+      let lw = 8 + Math.floor(Math.sin(phase*0.2)*3);
+      fillRect(32-lw/2, y+1, lw, 1, MOUTH_COL);
+      break;
+    default:
+      fillRect(26, y+1, 12, 1, MOUTH_COL);
+      fillRect(24, y, 2, 1, MOUTH_COL);
+      fillRect(38, y, 2, 1, MOUTH_COL);
+  }
+}
+
+function drawThinkDots(phase){
+  let dots = 3;
+  for(let i=0;i<dots;i++){
+    let alpha = 0.3 + 0.7*Math.abs(Math.sin((phase*0.05)-(i*1.0)));
+    ctx.globalAlpha = alpha;
+    fillRect(48+i*4, 20, 2, 2, THINK_COL);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCheeks(show){
+  if(!show) return;
+  ctx.fillStyle = CHEEK_COL;
+  ctx.beginPath(); ctx.ellipse(14*SCALE, 38*SCALE, 5*SCALE, 3*SCALE, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(50*SCALE, 38*SCALE, 5*SCALE, 3*SCALE, 0, 0, Math.PI*2); ctx.fill();
+}
+
+function drawListenArc(phase){
+  let pulse = 0.5 + 0.5*Math.abs(Math.sin(phase*0.1));
+  ctx.strokeStyle = `rgba(0,207,255,${pulse*0.6})`;
+  ctx.lineWidth = SCALE;
+  ctx.beginPath();
+  ctx.arc(6*SCALE, 32*SCALE, 5*SCALE, -Math.PI/3, Math.PI/3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(6*SCALE, 32*SCALE, 8*SCALE, -Math.PI/3, Math.PI/3);
+  ctx.stroke();
+}
+
+function draw(){
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  let em = currentEmotion;
+  let blink = blinking;
+  let happy = em === 'happy';
+  let sad = em === 'sad';
+  let thinking = em === 'thinking';
+  let listening = em === 'listening';
+  let squint = thinking;
+
+  let eyeY = happy ? 25 : (sad ? 27 : 24);
+
+  drawEye(18, eyeY, squint, blink, happy);
+  drawEye(40, eyeY, squint, blink, happy);
+
+  if(happy || em==='idle') drawCheeks(happy);
+
+  drawMouth(em, talkPhase + listenPhase);
+
+  if(thinking) drawThinkDots(thinkPhase);
+  if(listening) drawListenArc(listenPhase);
+
+  if(sad){
+    fillRect(13, 22, 8, 1, '#555');
+    fillRect(43, 22, 8, 1, '#555');
+    ctx.fillStyle = '#555';
+    ctx.beginPath();
+    ctx.moveTo(13*SCALE, 23*SCALE);
+    ctx.lineTo(21*SCALE, 22*SCALE);
+    ctx.lineWidth = SCALE;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(43*SCALE, 23*SCALE);
+    ctx.lineTo(51*SCALE, 22*SCALE);
+    ctx.stroke();
+  }
+}
+
+function tick(){
+  animFrame++;
+  blinkTimer++;
+
+  if(blinkTimer > 120 + Math.random()*80){
+    blinking = true;
+    blinkTimer = 0;
+  }
+  if(blinking){
+    blinkPhase++;
+    if(blinkPhase > 6){ blinking = false; blinkPhase = 0; }
+  }
+
+  if(currentEmotion === 'talking') talkPhase++;
+  else talkPhase = 0;
+
+  if(currentEmotion === 'thinking') thinkPhase++;
+  else thinkPhase = 0;
+
+  if(currentEmotion === 'listening') listenPhase++;
+  else listenPhase = 0;
+
+  draw();
+  requestAnimationFrame(tick);
+}
+
+function setEmotion(em, btn){
+  currentEmotion = em;
+  document.querySelectorAll('.emo-btn').forEach(b => b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('status').textContent = em;
+}
+
+tick();
+</script>
